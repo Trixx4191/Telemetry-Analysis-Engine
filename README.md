@@ -1,41 +1,72 @@
-# Telemetry Analysis Engine (TAE) — Phase 0 + 1
+# Telemetry Analysis Engine (TAE) — Phase 0 + 1 + 2
 
 An AI-assisted motorsport telemetry platform for performance engineering,
 driver coaching and setup optimisation. See `TAE_Project_Plan.md` (in your
 outputs) for the full roadmap.
 
-- **Phase 0**: canonical schema, adapters, corner segmentation, minimal API — one proven vertical slice.
-- **Phase 1**: Driver Performance Engine + Vehicle Balance Detection, both built on top of Phase 0's corner segmentation.
+- **Phase 0**: canonical schema, adapters, corner segmentation, minimal API.
+- **Phase 1**: Driver Performance Engine + Vehicle Balance Detection.
+- **Phase 2**: Tyre Intelligence, Brake Performance, Powertrain, plus a config system and a physics sanity-check layer everything else can lean on.
 
-## What's here
+## What's here (Phase 2 additions)
 
-- **`backend/schema/models.py`** — the canonical telemetry schema every
-  data source gets normalized into.
-- **`backend/adapters/`** — `base.py` (interface), `fastf1_adapter.py`
-  (real F1 data), `synthetic.py` (generates known-ground-truth telemetry,
-  now with multi-lap variance + injectable understeer/oversteer bias, for
-  testing without network access).
-- **`backend/pipeline/segmentation.py`** — track-independent corner
-  detection (braking zone → turn-in → apex → exit → full throttle),
-  derived from speed/steering/lat-G, not hardcoded positions.
-- **`backend/modules/driver_performance.py`** — per-corner braking,
-  steering, throttle, and racing-line metrics, plus a cross-lap
-  consistency report (std dev of braking point, apex speed, etc.).
-  Every result carries a `confidence` score based on which channels
-  were actually available.
-- **`backend/modules/vehicle_balance.py`** — classifies entry/mid/exit
-  of every corner as neutral/understeer/oversteer. Self-calibrates a
-  steering-gain model per lap (fits `lat_g ≈ k · steering_angle · (speed/100)²`
-  by least squares) rather than assuming a fixed car constant — see the
-  module docstring for the full physics reasoning and stated limitations.
-- **`backend/api/main.py`** — FastAPI endpoints: create a session, fetch
-  corners/trace/driver-report/balance-report/consistency-report.
-- **`backend/tests/`** — 16 tests. Segmentation is validated against
-  known apex locations; driver metrics against known braking/deceleration
-  behavior and injected lap-to-lap noise; vehicle balance against
-  *injected* understeer/oversteer signatures with known magnitude and
-  location — including confirming the classifier does NOT false-positive
-  on unbiased corners or phases.
+- **`backend/config/rules.yaml` + `rules.py`** — every threshold and
+  physical constant (car mass, understeer/oversteer thresholds, redline,
+  etc.) lives here, typed via Pydantic. Swap in a different YAML file to
+  retune the whole engine for a different car class without touching code.
+- **`backend/pipeline/physics_validation.py`** — flags telemetry frames
+  outside physically plausible bounds (impossible speed/lat_g/steering)
+  *before* downstream modules trust them. Tested by literally injecting
+  a 900 km/h speed reading and a 15g corner into synthetic data and
+  confirming both get caught, while a clean lap produces zero flags.
+- **`backend/modules/tyre.py`** — estimates a per-lap "grip index" (peak
+  lat_g achieved per corner, averaged) and fits a linear trend across a
+  stint. No source gives us real tyre wear data, so this is explicitly
+  an estimate — see the module docstring for exactly what it can and
+  can't tell you.
+- **`backend/modules/brake.py`** — brake energy per zone (real physics:
+  ΔKE = ½m(v₁²−v₂²)), a lumped thermal proxy, and fade detection by
+  comparing each corner's peak deceleration against its own first-lap
+  baseline across a stint.
+- **`backend/modules/powertrain.py`** — shift detection, early-upshift
+  flagging vs a target RPM, coast/lift-and-coast segment detection, gear
+  usage by distance. Reports low confidence and skips shift metrics
+  outright when gear/rpm aren't available (common outside FastF1).
+- **`backend/tests/`** — 33 tests total. New in Phase 2: tyre degradation
+  tested against *injected* known grip decay; brake fade tested against
+  *injected* known fade starting at a specific lap; powertrain shift/coast
+  detection tested against both the synthetic stint and a hand-built
+  early-upshift case; physics validation tested against deliberately
+  implausible injected values.
+
+## Two real bugs caught and fixed in this phase (worth knowing about)
+
+1. **Brake thermal proxy was reading ~1960°C after a single braking
+   zone** — the lumped thermal-mass constant in `rules.yaml` was
+   miscalibrated (too low), overstating temperature rise per unit
+   energy by ~10x. Fixed by recalibrating `energy_per_degree_j_per_c`
+   so a heavy braking zone from ~300 km/h reads a plausible ~150-200°C
+   rise, matching known carbon-brake behavior.
+2. **Gear-band RPM interpolation had an off-by-one** in the synthetic
+   generator — it was looking up each band's *own* max speed as its
+   lower bound instead of the *previous* band's max speed, which
+   collapsed the RPM calculation to a near-constant value regardless of
+   where the car actually sat within a gear. Every shift RPM in test
+   output was landing suspiciously exactly on `rpm_lo` — that pattern is
+   what caught it. Fixed the index; shifts now correctly cluster near
+   redline under full acceleration, as they should.
+
+## Try the Phase 2 endpoints
+
+```bash
+curl -X POST "http://127.0.0.1:8123/sessions/synthetic?n_corners=3&n_laps=8&grip_decay_per_lap=0.03&brake_fade_from_lap=5"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/tyre-stint-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/brake-stint-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/laps/1/powertrain-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/laps/1/physics-check"
+```
+
+## Try the Phase 1 endpoints
 
 ## Setup
 
@@ -119,8 +150,10 @@ real engineering calls. Worth knowing about before treating any single
 borderline classification as gospel — that's exactly what the confidence
 score is for.
 
-## Next steps (Phase 2)
+## Next steps (Phase 3)
 
-See `TAE_Project_Plan.md` — Tyre Intelligence, Brake Performance, and
-Powertrain modules, plus the physics sanity-check layer, build directly
-on top of Phase 1's driver performance and balance modules.
+See `TAE_Project_Plan.md` — Lap-Time Sensitivity decomposition and the
+Engineering Recommendation Engine build directly on top of everything in
+Phase 1 + 2 (corner metrics, balance classification, tyre/brake/powertrain
+reports all become inputs to "why is this lap 0.18s slower, and what
+should change").

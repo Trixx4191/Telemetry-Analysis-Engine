@@ -14,6 +14,15 @@ v2 additions (Phase 1):
 - injectable understeer/oversteer bias on specific corners/phases, so
   the Vehicle Balance module can be tested against a known signature
   rather than just "does it run without crashing."
+
+v3 additions (Phase 2):
+- gear/rpm channels (simple speed-banded lookup) so Powertrain module
+  has something to analyze.
+- grip_decay_per_lap: shared per-lap grip multiplier (reduces lat_g and
+  achievable corner speed) so Tyre Intelligence has a known degradation
+  trend to detect.
+- brake_fade_from_lap: after this lap number, peak braking deceleration
+  is reduced, so Brake Performance's fade detector has a known event.
 """
 
 from __future__ import annotations
@@ -48,6 +57,8 @@ class SyntheticAdapter(TelemetryAdapter):
         seed: int = 42,
         noise_std: float = 0.0,
         balance_bias: dict[int, dict[str, float]] | None = None,
+        grip_decay_per_lap: float = 0.0,
+        brake_fade_from_lap: int | None = None,
     ) -> Session:
         """
         balance_bias: {corner_index (1-based): {"entry"|"mid"|"exit": multiplier}}
@@ -59,12 +70,20 @@ class SyntheticAdapter(TelemetryAdapter):
         noise_std: fraction (e.g. 0.03) of jitter applied to braking point
             and steering amplitude, independently per lap, to simulate
             natural driver variance for consistency metrics.
+        grip_decay_per_lap: fraction of grip lost per lap (e.g. 0.02 = 2%/lap).
+            Reduces lat_g and achievable corner speed uniformly across the
+            lap — simulates tyre degradation over a stint.
+        brake_fade_from_lap: if set, peak braking deceleration drops ~15%
+            from this lap number onward — simulates brake fade partway
+            through a stint.
         """
         rng = np.random.default_rng(seed)
         balance_bias = balance_bias or {}
 
         laps: list[Lap] = []
         for lap_i in range(1, n_laps + 1):
+            grip_factor = max(0.5, 1.0 - grip_decay_per_lap * (lap_i - 1))
+            fade_factor = 0.85 if (brake_fade_from_lap and lap_i >= brake_fade_from_lap) else 1.0
             lap = self._build_lap(
                 lap_number=lap_i,
                 n_corners=n_corners,
@@ -73,6 +92,8 @@ class SyntheticAdapter(TelemetryAdapter):
                 rng=rng,
                 noise_std=noise_std,
                 balance_bias=balance_bias,
+                grip_factor=grip_factor,
+                fade_factor=fade_factor,
             )
             laps.append(lap)
 
@@ -87,7 +108,8 @@ class SyntheticAdapter(TelemetryAdapter):
         )
 
     def _build_lap(
-        self, lap_number, n_corners, straight_length_m, hz, rng, noise_std, balance_bias
+        self, lap_number, n_corners, straight_length_m, hz, rng, noise_std, balance_bias,
+        grip_factor=1.0, fade_factor=1.0,
     ) -> Lap:
         dt = 1.0 / hz
         t = 0.0
@@ -119,7 +141,7 @@ class SyntheticAdapter(TelemetryAdapter):
             # --- braking zone (heavy negative long_g) ---
             brake_steps = 25
             entry_speed = speed
-            min_corner_speed = 110.0
+            min_corner_speed = 110.0 * grip_factor  # less grip -> can't carry as much corner speed
             braking_start_indices.append(len(frame_dicts))
             for i in range(brake_steps):
                 frac = i / brake_steps
@@ -128,7 +150,8 @@ class SyntheticAdapter(TelemetryAdapter):
                 # ramp deceleration in/out at the edges of the braking zone, ~constant in the middle
                 ramp = min(1.0, (i + 1) / 5, (brake_steps - i) / 5)
                 frame_dicts.append(
-                    self._frame(t, distance, speed, throttle=0, brake=90, steer=0, lat_g=0.2, long_g=-1.3 * ramp)
+                    self._frame(t, distance, speed, throttle=0, brake=90, steer=0, lat_g=0.2,
+                                long_g=-1.3 * ramp * fade_factor)
                 )
                 t += dt
 
@@ -142,7 +165,7 @@ class SyntheticAdapter(TelemetryAdapter):
                 phase_mult = bias.get(phase, 1.0)
 
                 steer = 30 * math.sin(frac * math.pi) * steer_amp_jitter
-                lat_g = 2.5 * math.sin(frac * math.pi) * phase_mult
+                lat_g = 2.5 * math.sin(frac * math.pi) * phase_mult * grip_factor
                 speed_local = min_corner_speed + (frac ** 2) * 20
                 throttle = 0 if frac < 0.5 else (frac - 0.5) * 200
                 corner_long_g = 0.0 if frac < 0.5 else 0.4 * ((frac - 0.5) / 0.5)
@@ -161,6 +184,7 @@ class SyntheticAdapter(TelemetryAdapter):
 
             speed = frame_dicts[-1]["speed"]
 
+        self._assign_gear_rpm(frame_dicts)
         available, missing = self._infer_available_channels(frame_dicts)
         frames = [TelemetryFrame(**fd) for fd in frame_dicts]
 
@@ -179,6 +203,41 @@ class SyntheticAdapter(TelemetryAdapter):
                 ],
             ),
         )
+
+    # 8-speed gearbox approximation: (max speed for this gear, band low/high rpm)
+    _GEAR_BANDS = [
+        (90, 4000, 12000),
+        (130, 5000, 12000),
+        (165, 5500, 12000),
+        (200, 6000, 12000),
+        (230, 6500, 12000),
+        (260, 7000, 12000),
+        (290, 7500, 12000),
+        (999, 8000, 12000),
+    ]
+
+    @classmethod
+    def _assign_gear_rpm(cls, frame_dicts: list[dict]) -> None:
+        """Simple speed-banded gear/rpm lookup — not a real gearbox model,
+        just enough structure for the Powertrain module to have gear
+        changes and rpm bands to analyze."""
+        for fd in frame_dicts:
+            speed = fd["speed"]
+            gear = len(cls._GEAR_BANDS)
+            for idx, (max_speed, rpm_lo, rpm_hi) in enumerate(cls._GEAR_BANDS, start=1):
+                if speed <= max_speed:
+                    gear = idx
+                    # band_lo = previous band's max_speed (list is 0-indexed,
+                    # so the band before enumerate-idx `idx` sits at list index idx-2)
+                    band_lo = cls._GEAR_BANDS[idx - 2][0] if idx > 1 else 0
+                    frac = (speed - band_lo) / max(1.0, max_speed - band_lo)
+                    frac = min(1.0, max(0.0, frac))
+                    fd["rpm"] = rpm_lo + frac * (rpm_hi - rpm_lo)
+                    break
+            else:
+                gear = len(cls._GEAR_BANDS)
+                fd["rpm"] = cls._GEAR_BANDS[-1][2]
+            fd["gear"] = gear
 
     @staticmethod
     def _frame(t, distance, speed, throttle, brake, steer, lat_g, long_g=0.0) -> dict:

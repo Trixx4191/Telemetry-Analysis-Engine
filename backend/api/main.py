@@ -10,11 +10,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.adapters.synthetic import SyntheticAdapter
+from backend.modules.brake import compute_brake_stint_report
 from backend.modules.driver_performance import (
     compute_consistency_report,
     compute_lap_driver_report,
 )
+from backend.modules.powertrain import compute_lap_powertrain_report
+from backend.modules.tyre import compute_tyre_stint_report
 from backend.modules.vehicle_balance import compute_lap_balance_report
+from backend.pipeline.physics_validation import validate_lap
 from backend.pipeline.segmentation import segment_corners
 
 app = FastAPI(title="Telemetry Analysis Engine", version="0.1.0-phase0")
@@ -36,11 +40,94 @@ def health():
 
 
 @app.post("/sessions/synthetic")
-def create_synthetic_session(n_corners: int = 3, n_laps: int = 1, noise_std: float = 0.0):
-    session = SyntheticAdapter().load(n_corners=n_corners, n_laps=n_laps, noise_std=noise_std)
+def create_synthetic_session(
+    n_corners: int = 3,
+    n_laps: int = 1,
+    noise_std: float = 0.0,
+    grip_decay_per_lap: float = 0.0,
+    brake_fade_from_lap: int | None = None,
+):
+    session = SyntheticAdapter().load(
+        n_corners=n_corners,
+        n_laps=n_laps,
+        noise_std=noise_std,
+        grip_decay_per_lap=grip_decay_per_lap,
+        brake_fade_from_lap=brake_fade_from_lap,
+    )
     session_id = "synthetic-latest"
     _sessions[session_id] = session
     return {"session_id": session_id, "n_laps": len(session.laps)}
+
+
+@app.get("/sessions/{session_id}/laps/{lap_number}/physics-check")
+def get_physics_check(session_id: str, lap_number: int):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+    lap = next((l for l in session.laps if l.lap_number == lap_number), None)
+    if lap is None:
+        raise HTTPException(404, "lap not found")
+
+    flags = validate_lap(lap)
+    return {"lap_number": lap_number, "n_flags": len(flags), "flags": [f.__dict__ for f in flags]}
+
+
+@app.get("/sessions/{session_id}/laps/{lap_number}/powertrain-report")
+def get_powertrain_report(session_id: str, lap_number: int):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+    lap = next((l for l in session.laps if l.lap_number == lap_number), None)
+    if lap is None:
+        raise HTTPException(404, "lap not found")
+
+    report = compute_lap_powertrain_report(lap)
+    return {
+        "lap_number": report.lap_number,
+        "confidence": report.confidence,
+        "shifts": [s.__dict__ for s in report.shifts],
+        "early_upshifts": report.early_upshifts,
+        "coast_segments": [c.__dict__ for c in report.coast_segments],
+        "total_coast_distance_m": report.total_coast_distance_m,
+        "gear_usage_distance_m": report.gear_usage_distance_m,
+        "notes": report.notes,
+    }
+
+
+@app.get("/sessions/{session_id}/tyre-stint-report")
+def get_tyre_stint_report(session_id: str):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+
+    report = compute_tyre_stint_report(session.laps)
+    return {
+        "samples": [s.__dict__ for s in report.samples],
+        "degradation_slope_per_lap": report.degradation_slope_per_lap,
+        "degradation_pct_over_stint": report.degradation_pct_over_stint,
+        "is_significant": report.is_significant,
+        "confidence": report.confidence,
+        "measured_temps_available": report.measured_temps_available,
+        "notes": report.notes,
+    }
+
+
+@app.get("/sessions/{session_id}/brake-stint-report")
+def get_brake_stint_report(session_id: str):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+
+    report = compute_brake_stint_report(session.laps)
+    return {
+        "zone_energy_by_lap": {
+            str(lap_num): [e.__dict__ for e in zones]
+            for lap_num, zones in report.zone_energy_by_lap.items()
+        },
+        "fade_by_corner": [f.__dict__ for f in report.fade_by_corner],
+        "confidence": report.confidence,
+        "notes": report.notes,
+    }
 
 
 @app.get("/sessions/{session_id}/laps/{lap_number}/driver-report")
