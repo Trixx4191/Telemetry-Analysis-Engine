@@ -1,0 +1,394 @@
+I actually think you can build something that is **better than most university final-year projects**.
+
+The mistake most students make is building a dashboard. F1 teams don't hire dashboards—they hire **engineers who can extract performance**.
+
+Your project should answer one question:
+
+> **"Given raw telemetry, what engineering insights can we automatically extract that help make the car faster?"**
+
+That's exactly what a Performance Engineer or Race Engineer does.
+
+---
+
+# Telemetry Analysis Engine (TAE)
+
+**Subtitle:**
+
+*"An AI-assisted motorsport telemetry platform for performance engineering, driver coaching and setup optimisation."*
+
+---
+
+# Vision
+
+Build software that takes telemetry from any session and automatically performs the first-pass analysis a performance engineer would normally spend 30–60 minutes doing.
+
+Imagine a race engineer uploads telemetry after FP1 and, within seconds, receives:
+
+* Driver performance report
+* Corner-by-corner analysis
+* Tyre analysis
+* Brake analysis
+* Vehicle balance
+* Energy usage
+* Gearshift optimisation
+* Consistency report
+* Setup recommendations
+* Lap time opportunities
+
+That is recruiter gold.
+
+---
+
+# Overall Architecture
+
+```text
+                    CSV / FastF1 / MoTeC
+                            │
+                            ▼
+                 Telemetry Data Pipeline
+                            │
+          ┌─────────────────┼─────────────────┐
+          ▼                 ▼                 ▼
+     Data Cleaning     Feature Engine     Track Mapping
+          │                 │                 │
+          └─────────────────┼─────────────────┘
+                            ▼
+                Performance Analysis Engine
+                            │
+        ┌────────────┬────────────┬────────────┐
+        ▼            ▼            ▼
+ Driver Module   Vehicle Module  Tyre Module
+        │            │            │
+        └────────────┼────────────┘
+                     ▼
+         Engineering Recommendation Engine
+                     ▼
+        AI Performance Engineer Report
+```
+
+---
+
+# Core Modules
+
+## Module 1 — Telemetry Pipeline
+
+Supported inputs:
+
+* FastF1
+* OpenF1
+* MoTeC CSV
+* AIM
+* Bosch
+* Generic CSV
+
+Automatically detect channels such as:
+
+* Speed
+* RPM
+* Gear
+* Throttle
+* Brake
+* Steering angle
+* GPS
+* Yaw rate
+* Lateral G
+* Longitudinal G
+* Wheel speed
+* Tyre temperatures
+* Tyre pressures
+* Damper positions
+* Ride height
+* Suspension travel
+* ERS deployment (where available)
+* DRS
+* Fuel flow
+
+A recruiter will appreciate that you've thought about interoperability rather than tying the tool to a single data source.
+
+---
+
+# Module 2 — Corner Segmentation
+
+This alone is a substantial engineering problem.
+
+Automatically detect:
+
+* Braking zone
+* Turn-in
+* Apex
+* Mid-corner
+* Exit
+* Full throttle
+
+Avoid hard-coded corner positions—derive them from GPS, speed, steering angle and curvature so the engine works on different circuits.
+
+---
+
+# Module 3 — Driver Performance Engine
+
+For every corner calculate:
+
+## Braking
+
+* braking point
+* brake pressure trace
+* brake release rate
+* trail braking duration
+* peak deceleration
+* brake stability
+* braking consistency
+
+---
+
+## Steering
+
+* steering smoothness
+* steering velocity
+* steering corrections
+* steering oscillation
+* excessive lock
+* minimum steering angle
+
+---
+
+## Throttle
+
+* throttle pickup
+* throttle hesitation
+* throttle modulation
+* wheelspin estimate
+* throttle aggression
+
+---
+
+## Racing Line
+
+Estimate
+
+* corner radius
+* minimum speed
+* apex position
+* entry angle
+* exit angle
+
+---
+
+## Driver Consistency
+
+Calculate:
+
+* standard deviation of braking points
+* steering repeatability
+* throttle repeatability
+* lap consistency
+* sector consistency
+
+Engineers love consistency metrics.
+
+---
+
+# Module 4 — Vehicle Balance Detection
+
+Automatically classify each corner as:
+
+* Neutral
+* Entry understeer
+* Mid-corner understeer
+* Exit understeer
+* Entry oversteer
+* Mid-corner oversteer
+* Exit oversteer
+
+Instead of relying on labels, infer this from combinations of steering angle, yaw rate, lateral acceleration and speed. Showing your reasoning is what makes it an engineering project rather than a machine learning exercise.
+
+---
+
+# Module 5 — Tyre Intelligence
+
+Estimate:
+
+* degradation rate
+* thermal degradation
+* pressure growth
+* graining indicators
+* blistering indicators
+* tyre utilisation
+* slip ratio
+* slip angle
+* estimated grip
+
+Then visualise grip evolution over the stint.
+
+---
+
+# Module 6 — Brake Performance
+
+Compute:
+
+* brake energy
+* brake temperatures (measured or estimated)
+* brake fade
+* braking efficiency
+* brake balance trends
+* brake stability
+
+---
+
+# Module 7 — Powertrain
+
+Analyse:
+
+* gear usage
+* shift timing
+* shift efficiency
+* RPM optimisation
+* fuel usage
+* coast distance
+* lift-and-coast
+* ERS deployment (where data exists)
+
+---
+
+# Module 8 — Lap Time Sensitivity
+
+One of the coolest modules.
+
+Instead of saying:
+
+> You lost 0.18 seconds.
+
+Explain why:
+
+```
+Turn 5
+
+Brake 4 m earlier
+
++0.07 s
+
+Minimum speed
+
+5 km/h slower
+
++0.05 s
+
+Throttle
+
+Delayed by 0.22 s
+
++0.06 s
+
+Total
+
++0.18 s
+```
+
+This mirrors how engineers decompose lap time.
+
+---
+
+# Module 9 — Engineering Recommendations
+
+Move beyond generic advice.
+
+Instead of:
+
+> "Brake later."
+
+Generate hypotheses like:
+
+```
+High confidence
+
+Front tyres not reaching operating temperature.
+
+Recommendation
+
+Reduce front tyre pressure by 0.3 psi.
+
+Expected benefit
+
+0.08–0.12 s.
+```
+
+Also explain the evidence that led to the recommendation.
+
+---
+
+# Module 10 — Driver Comparison
+
+Overlay two laps and quantify differences in:
+
+* braking
+* throttle
+* steering
+* racing line
+* minimum speed
+* apex timing
+* corner exit
+* time delta
+
+This is essentially a simplified version of professional driver comparison tools.
+
+---
+
+# Module 11 — AI Engineer
+
+This is where your previous AI work becomes valuable.
+
+Example prompts:
+
+> "Why is Lap 18 slower than Lap 12?"
+
+> "Which corners show understeer?"
+
+> "Predict the best setup change."
+
+> "Explain the brake traces."
+
+> "Find inconsistent driving."
+
+Have the assistant reference the metrics computed by your analysis engine instead of relying only on a language model.
+
+---
+
+# Recruiter "wow" features
+
+These are the kinds of touches that show engineering maturity:
+
+* **Signal processing:** Apply filters (e.g. Savitzky–Golay, Butterworth) to noisy telemetry before analysis.
+* **Uncertainty:** Display confidence scores and explain when data quality limits conclusions.
+* **Track independence:** Work on any circuit without manually defining corners.
+* **Configurable rules:** Allow thresholds and heuristics to be adjusted without changing code.
+* **Testing:** Include unit tests for feature calculations and regression tests using sample telemetry.
+* **Performance:** Process a full race stint in seconds, not minutes.
+* **Documentation:** Explain the physics and assumptions behind every metric.
+
+---
+
+# Tech stack
+
+* **Python** (core analysis)
+* **Polars** or **Pandas** (data processing)
+* **NumPy** and **SciPy** (numerical methods and signal processing)
+* **scikit-learn** (classification, clustering, anomaly detection)
+* **FastAPI** (backend API)
+* **React + TypeScript** (frontend)
+* **Plotly** (interactive telemetry plots)
+* **DuckDB** or **PostgreSQL** (storage)
+* **Docker** (deployment)
+* **GitHub Actions** (CI/CD)
+
+---
+
+## One thing that would genuinely make recruiters stop
+
+Most students build software that **reports** what happened.
+
+A much stronger project is software that **reasons** about what happened.
+
+For example:
+
+> "Turn 9 exit speed is 4.3 km/h below the driver's median. Steering angle remains elevated for 0.6 seconds after apex while throttle application is delayed. This pattern is consistent with mild mid-corner understeer. A front wing increase may improve rotation, though tyre temperatures should be reviewed before making setup changes."
+
+That kind of explanation combines telemetry, vehicle dynamics, and engineering judgement. It shows you understand not just *how* to analyse data, but *why* the results matter. If you can build that, you'll have a portfolio project that's much closer to the work of a junior performance engineer than a typical student assignment.
