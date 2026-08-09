@@ -59,6 +59,7 @@ class SyntheticAdapter(TelemetryAdapter):
         balance_bias: dict[int, dict[str, float]] | None = None,
         grip_decay_per_lap: float = 0.0,
         brake_fade_from_lap: int | None = None,
+        speed_penalty: dict[int, float] | None = None,
     ) -> Session:
         """
         balance_bias: {corner_index (1-based): {"entry"|"mid"|"exit": multiplier}}
@@ -66,7 +67,10 @@ class SyntheticAdapter(TelemetryAdapter):
             less than the steering input suggests it should)
             multiplier > 1.0 => oversteer (car rotates more than expected)
             Applied identically on every lap (it's a car/setup characteristic,
-            not driver noise).
+            not driver noise). Deliberately does NOT change actual speed —
+            the balance classifier's whole method is comparing achieved lat_g
+            against what steering+speed predict, so speed must stay
+            independent of the injected bias for that signal to be testable.
         noise_std: fraction (e.g. 0.03) of jitter applied to braking point
             and steering amplitude, independently per lap, to simulate
             natural driver variance for consistency metrics.
@@ -76,9 +80,15 @@ class SyntheticAdapter(TelemetryAdapter):
         brake_fade_from_lap: if set, peak braking deceleration drops ~15%
             from this lap number onward — simulates brake fade partway
             through a stint.
+        speed_penalty: {corner_index (1-based): multiplier < 1.0} — directly
+            reduces achievable corner speed (and therefore costs real lap
+            time) in a specific corner. Separate from balance_bias on
+            purpose: this is for testing lap-time-sensitivity's time
+            attribution, not the balance classifier.
         """
         rng = np.random.default_rng(seed)
         balance_bias = balance_bias or {}
+        speed_penalty = speed_penalty or {}
 
         laps: list[Lap] = []
         for lap_i in range(1, n_laps + 1):
@@ -94,6 +104,7 @@ class SyntheticAdapter(TelemetryAdapter):
                 balance_bias=balance_bias,
                 grip_factor=grip_factor,
                 fade_factor=fade_factor,
+                speed_penalty=speed_penalty,
             )
             laps.append(lap)
 
@@ -109,12 +120,13 @@ class SyntheticAdapter(TelemetryAdapter):
 
     def _build_lap(
         self, lap_number, n_corners, straight_length_m, hz, rng, noise_std, balance_bias,
-        grip_factor=1.0, fade_factor=1.0,
+        grip_factor=1.0, fade_factor=1.0, speed_penalty=None,
     ) -> Lap:
         dt = 1.0 / hz
         t = 0.0
         distance = 0.0
         speed = 250.0
+        speed_penalty = speed_penalty or {}
 
         frame_dicts: list[dict] = []
         apex_indices: list[int] = []
@@ -131,32 +143,58 @@ class SyntheticAdapter(TelemetryAdapter):
             steer_amp_jitter = 1.0 + (rng.normal(0, noise_std) if noise_std else 0.0)
 
             # --- straight (accelerating, mild positive long_g) ---
-            straight_steps = int(effective_straight_length / (speed / 3.6) / dt) or 1
-            for _ in range(straight_steps):
-                speed = min(320.0, speed + 8 * dt)
-                distance += (speed / 3.6) * dt
+            # fixed ARC LENGTH like the corner/brake zones above -- otherwise
+            # the estimated step count (based on entry speed) over/undershoots
+            # depending on how fast the car was going into the straight, which
+            # silently drifts total track distance lap-to-lap whenever entry
+            # speed differs (e.g. due to grip decay changing prior corner exit
+            # speed) -- exactly the kind of bug lap-time-sensitivity depends
+            # on NOT having, since it assumes shared track distance geometry.
+            n_straight_steps = 150
+            ds_straight = effective_straight_length / n_straight_steps
+            accel_ms2 = 8 / 3.6  # matches the original "+8 km/h per second" model
+            speed_ms = speed / 3.6
+            for _ in range(n_straight_steps):
+                speed_ms_new = min(320 / 3.6, math.sqrt(max(0.0, speed_ms ** 2 + 2 * accel_ms2 * ds_straight)))
+                avg_speed_ms = max(1.0, (speed_ms + speed_ms_new) / 2)
+                dt_local = ds_straight / avg_speed_ms
+                distance += ds_straight
+                speed_ms = speed_ms_new
+                speed = speed_ms * 3.6
                 frame_dicts.append(self._frame(t, distance, speed, throttle=100, brake=0, steer=0, lat_g=0.1, long_g=0.3))
-                t += dt
+                t += dt_local
 
             # --- braking zone (heavy negative long_g) ---
+            # fixed ARC LENGTH regardless of speed, so the corner-entry point
+            # (post-braking) lands at the same track distance on every lap —
+            # only the braking zone's speed PROFILE differs, not its length.
+            brake_zone_length_m = 130.0
             brake_steps = 25
+            ds_brake = brake_zone_length_m / brake_steps
             entry_speed = speed
             min_corner_speed = 110.0 * grip_factor  # less grip -> can't carry as much corner speed
             braking_start_indices.append(len(frame_dicts))
             for i in range(brake_steps):
                 frac = i / brake_steps
                 speed = entry_speed - (entry_speed - min_corner_speed) * frac
-                distance += (speed / 3.6) * dt
+                distance += ds_brake
+                dt_local = ds_brake / max(1.0, speed / 3.6)
                 # ramp deceleration in/out at the edges of the braking zone, ~constant in the middle
                 ramp = min(1.0, (i + 1) / 5, (brake_steps - i) / 5)
                 frame_dicts.append(
                     self._frame(t, distance, speed, throttle=0, brake=90, steer=0, lat_g=0.2,
                                 long_g=-1.3 * ramp * fade_factor)
                 )
-                t += dt
+                t += dt_local
 
             # --- corner: turn-in -> apex -> exit, split into entry/mid/exit thirds ---
+            # fixed ARC LENGTH (not fixed time-steps) -- physical corner geometry
+            # doesn't change with how fast the car takes it, only the time spent
+            # in it does. This is what keeps corner positions distance-aligned
+            # across laps of different pace, which lap-time-sensitivity depends on.
+            corner_arc_length_m = 90.0
             corner_steps = 30
+            ds_corner = corner_arc_length_m / corner_steps
             corner_min_speed = None
             corner_apex_idx = None
             for i in range(corner_steps):
@@ -167,9 +205,12 @@ class SyntheticAdapter(TelemetryAdapter):
                 steer = 30 * math.sin(frac * math.pi) * steer_amp_jitter
                 lat_g = 2.5 * math.sin(frac * math.pi) * phase_mult * grip_factor
                 speed_local = min_corner_speed + (frac ** 2) * 20
+                if corner_i in speed_penalty:
+                    speed_local *= speed_penalty[corner_i]
                 throttle = 0 if frac < 0.5 else (frac - 0.5) * 200
                 corner_long_g = 0.0 if frac < 0.5 else 0.4 * ((frac - 0.5) / 0.5)
-                distance += (speed_local / 3.6) * dt
+                distance += ds_corner
+                dt_local = ds_corner / max(1.0, speed_local / 3.6)
                 frame_dicts.append(
                     self._frame(
                         t, distance, speed_local, throttle=throttle, brake=0,
@@ -179,7 +220,7 @@ class SyntheticAdapter(TelemetryAdapter):
                 if corner_min_speed is None or speed_local < corner_min_speed:
                     corner_min_speed = speed_local
                     corner_apex_idx = len(frame_dicts) - 1
-                t += dt
+                t += dt_local
             apex_indices.append(corner_apex_idx)
 
             speed = frame_dicts[-1]["speed"]

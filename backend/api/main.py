@@ -15,11 +15,13 @@ from backend.modules.driver_performance import (
     compute_consistency_report,
     compute_lap_driver_report,
 )
+from backend.modules.lap_time_sensitivity import compare_laps
 from backend.modules.powertrain import compute_lap_powertrain_report
 from backend.modules.tyre import compute_tyre_stint_report
 from backend.modules.vehicle_balance import compute_lap_balance_report
 from backend.pipeline.physics_validation import validate_lap
 from backend.pipeline.segmentation import segment_corners
+from backend.recommendations.engine import generate_recommendations
 
 app = FastAPI(title="Telemetry Analysis Engine", version="0.1.0-phase0")
 
@@ -126,6 +128,50 @@ def get_brake_stint_report(session_id: str):
         },
         "fade_by_corner": [f.__dict__ for f in report.fade_by_corner],
         "confidence": report.confidence,
+        "notes": report.notes,
+    }
+
+
+@app.get("/sessions/{session_id}/compare-laps")
+def get_lap_comparison(session_id: str, lap_a: int, lap_b: int):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+    la = next((l for l in session.laps if l.lap_number == lap_a), None)
+    lb = next((l for l in session.laps if l.lap_number == lap_b), None)
+    if la is None or lb is None:
+        raise HTTPException(404, "one or both laps not found")
+
+    report = compare_laps(la, lb)
+    return {
+        "lap_a_number": report.lap_a_number,
+        "lap_b_number": report.lap_b_number,
+        "lap_a_time": report.lap_a_time,
+        "lap_b_time": report.lap_b_time,
+        "total_delta_s": report.total_delta_s,
+        "reconciliation_error_s": report.reconciliation_error_s,
+        "segments": [s.__dict__ for s in report.segments],
+    }
+
+
+@app.get("/sessions/{session_id}/recommendations")
+def get_recommendations(session_id: str):
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+
+    report = generate_recommendations(session.laps)
+    return {
+        "recommendations": [
+            {
+                "title": r.title,
+                "category": r.category.value,
+                "confidence": r.confidence,
+                "evidence": r.evidence,
+                "suggested_action": r.suggested_action,
+            }
+            for r in report.recommendations
+        ],
         "notes": report.notes,
     }
 
