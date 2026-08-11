@@ -9,3 +9,4 @@ pandera>=0.18
 pyyaml>=6.0
 pytest>=8.0
 fastf1>=3.3
+anthropic>=0.40

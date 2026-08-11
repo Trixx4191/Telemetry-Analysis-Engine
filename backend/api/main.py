@@ -10,6 +10,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.adapters.synthetic import SyntheticAdapter
+from backend.ai_engineer.cache import InMemoryCache
+from backend.ai_engineer.loop import run_ai_engineer_query
 from backend.modules.brake import compute_brake_stint_report
 from backend.modules.driver_performance import (
     compute_consistency_report,
@@ -34,6 +36,35 @@ app.add_middleware(
 
 # in-memory session store for phase 0 — replace with DuckDB/Postgres in later phases
 _sessions: dict[str, object] = {}
+_ai_cache = InMemoryCache()  # module-level so it persists across requests within this process
+
+
+@app.post("/sessions/{session_id}/ask")
+def ask_ai_engineer(session_id: str, question: str):
+    import os
+
+    session = _sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found — POST /sessions/synthetic first")
+
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        raise HTTPException(
+            503,
+            "ANTHROPIC_API_KEY is not set on this server — the AI Engineer's tool layer, "
+            "caching, and loop control-flow are all tested (see backend/tests/test_ai_engineer_*.py), "
+            "but a live model call needs a real key. Set ANTHROPIC_API_KEY and restart to enable this endpoint.",
+        )
+
+    from backend.ai_engineer.loop import AnthropicSDKClient
+
+    client = AnthropicSDKClient()
+    result = run_ai_engineer_query(session, question, client=client, cache=_ai_cache)
+    return {
+        "answer": result.answer,
+        "cached": result.cached,
+        "tool_calls_made": result.tool_calls_made,
+        "hit_turn_limit": result.hit_turn_limit,
+    }
 
 
 @app.get("/health")

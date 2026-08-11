@@ -1,4 +1,4 @@
-# Telemetry Analysis Engine (TAE) — Phase 0 + 1 + 2 + 3
+# Telemetry Analysis Engine (TAE) — Phase 0 + 1 + 2 + 3 + 4
 
 An AI-assisted motorsport telemetry platform for performance engineering,
 driver coaching and setup optimisation. See `TAE_Project_Plan.md` (in your
@@ -7,9 +7,71 @@ outputs) for the full roadmap.
 - **Phase 0**: canonical schema, adapters, corner segmentation, minimal API.
 - **Phase 1**: Driver Performance Engine + Vehicle Balance Detection.
 - **Phase 2**: Tyre Intelligence, Brake Performance, Powertrain, config system, physics sanity-check layer.
-- **Phase 3**: Lap-Time Sensitivity decomposition + the Engineering Recommendation Engine — the "reasons, not just reports" layer.
+- **Phase 3**: Lap-Time Sensitivity decomposition + the Engineering Recommendation Engine.
+- **Phase 4**: the AI Engineer — a tool-calling loop grounded in every module above, plus response caching.
 
-## What's here (Phase 3 additions)
+## What's here (Phase 4 additions)
+
+- **`backend/ai_engineer/tools.py`** — the model's ONLY way to see session
+  data. Every tool wraps an already-tested module (driver performance,
+  balance, tyre, brake, powertrain, lap-time sensitivity,
+  recommendations) — the model never sees raw telemetry and can't
+  fabricate a number that didn't come from a real computation.
+- **`backend/ai_engineer/loop.py`** — the multi-turn tool-calling
+  orchestration. Written against a minimal `LLMClient` protocol matching
+  the real Anthropic SDK's response shape, so the exact same loop code
+  runs against either the real SDK (`AnthropicSDKClient`) or a scripted
+  mock — which is what makes the orchestration logic (multi-tool-call
+  turns, the turn cap, tool-error handling) actually testable without a
+  live API key.
+- **`backend/ai_engineer/cache.py`** — response cache keyed on
+  `(session snapshot hash, question)`. In-memory for now; the interface
+  is intentionally Redis-shaped so swapping in a real Redis client later
+  (see project plan Phase 6) is a one-file change.
+- **New `/sessions/{id}/ask` endpoint** — POST a question, get back an
+  answer plus the full tool-call trace (for transparency/debugging).
+- **`backend/tests/`** — 60 tests total. 17 new in Phase 4: all 9 tools
+  exercised against real synthetic sessions (including confirming errors
+  come back as data, not exceptions); the loop tested against a scripted
+  mock client covering single-turn answers, multi-tool-call turns, tool
+  errors passed back to the model, the turn-limit cutoff behaving
+  gracefully, and — importantly — that a cache hit genuinely skips
+  calling the model at all (verified by handing the second call an
+  empty mock that would raise if it were ever invoked).
+
+## Important: what's tested here vs. what needs your own API key
+
+**No `ANTHROPIC_API_KEY` is available in this sandbox**, so I could not
+make a single live call to the model. What I could and did fully verify:
+
+- Every tool (`get_tyre_report`, `compare_laps`, etc.) end-to-end against
+  real synthetic data — this needs zero network access, since it's just
+  wrapping the modules from Phases 1-3.
+- The entire loop's control flow — multi-turn tool use, error handling,
+  turn limits, caching — against a scripted `MockLLMClient` that mimics
+  the real SDK's response shape closely enough that the loop code is
+  identical either way.
+
+What I could NOT verify: an actual model call, i.e. whether the real
+Claude API, given these exact tool schemas and system prompt, asks for
+the right tools and writes a good final answer. **Set
+`ANTHROPIC_API_KEY` and hit `POST /sessions/{id}/ask?question=...` to
+test that** — if the model's tool choices seem off, the fix is almost
+always in the tool `description` fields in `tools.py`, not the loop
+logic itself.
+
+## Try Phase 4
+
+```bash
+export ANTHROPIC_API_KEY=sk-...
+curl -X POST "http://127.0.0.1:8123/sessions/synthetic-latest/ask?question=What%20should%20I%20focus%20on%20for%20this%20stint?"
+```
+
+Without a key set, this endpoint returns a clean 503 explaining why,
+rather than crashing or pretending to work — verified live in this
+sandbox (that part doesn't need a key to test).
+
+## Try the Phase 3 endpoints
 
 - **`backend/modules/lap_time_sensitivity.py`** — attributes the time
   delta between two laps to specific corners/straights, using DISTANCE
@@ -217,10 +279,10 @@ real engineering calls. Worth knowing about before treating any single
 borderline classification as gospel — that's exactly what the confidence
 score is for.
 
-## Next steps (Phase 4)
+## Next steps (Phase 5)
 
-See `TAE_Project_Plan.md` — the AI Engineer layer: tool-calling over
-everything built so far (corner metrics, balance, tyre/brake/powertrain
-reports, lap-time sensitivity, recommendations) rather than raw
-telemetry, plus response caching. After that, Phase 5 brings in the sim
-racing and generic-CSV adapters for real multi-source support.
+See `TAE_Project_Plan.md` — sim racing (iRacing/ACC CSV export) and
+generic-CSV adapters, plus the column-mapping wizard UI, bring real
+multi-source support. Everything built so far is source-agnostic by
+design (the adapter pattern from Phase 0), so this is additive, not a
+rewrite. After that, Phase 6 is the React frontend + Docker/CI polish.
