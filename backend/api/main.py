@@ -6,10 +6,12 @@ for the frontend to plot.
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.adapters.synthetic import SyntheticAdapter
+from backend.adapters.generic_csv_adapter import GenericCSVAdapter, infer_column_mapping, list_csv_columns
+from backend.adapters.sim_racing_adapter import SimRacingAdapter
 from backend.ai_engineer.cache import InMemoryCache
 from backend.ai_engineer.loop import run_ai_engineer_query
 from backend.modules.brake import compute_brake_stint_report
@@ -64,6 +66,64 @@ def ask_ai_engineer(session_id: str, question: str):
         "cached": result.cached,
         "tool_calls_made": result.tool_calls_made,
         "hit_turn_limit": result.hit_turn_limit,
+    }
+
+
+@app.post("/sessions/csv/preview-columns")
+async def preview_csv_columns(file: UploadFile = File(...)):
+    """Backend for the column-mapping wizard: shows the user their CSV's
+    headers plus TAE's best-guess auto-mapping, before they confirm/correct it."""
+    import tempfile
+
+    with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
+        tmp.write(await file.read())
+        tmp_path = tmp.name
+
+    columns = list_csv_columns(tmp_path)
+    suggested_mapping = infer_column_mapping(columns)
+    return {"columns": columns, "suggested_mapping": suggested_mapping}
+
+
+@app.post("/sessions/csv")
+async def create_csv_session(
+    file: UploadFile = File(...),
+    source_type: str = Form("generic"),  # "generic" | "sim_racing"
+    column_mapping_json: str | None = Form(None),
+    lap_column: str | None = Form(None),
+    driver: str | None = Form(None),
+    track: str | None = Form(None),
+):
+    import json
+    import tempfile
+
+    with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
+        tmp.write(await file.read())
+        tmp_path = tmp.name
+
+    column_mapping = json.loads(column_mapping_json) if column_mapping_json else None
+    adapter = SimRacingAdapter() if source_type == "sim_racing" else GenericCSVAdapter()
+
+    try:
+        session = adapter.load(
+            tmp_path, column_mapping=column_mapping, lap_column=lap_column, driver=driver, track=track,
+        )
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"failed to load CSV: {e}")
+
+    session_id = f"csv-{source_type}-latest"
+    _sessions[session_id] = session
+    return {
+        "session_id": session_id,
+        "n_laps": len(session.laps),
+        "lap_numbers": [l.lap_number for l in session.laps],
+        "data_quality_per_lap": {
+            l.lap_number: {
+                "available_channels": l.data_quality.available_channels,
+                "missing_channels": l.data_quality.missing_channels,
+                "notes": l.data_quality.notes,
+            }
+            for l in session.laps
+        },
     }
 
 
