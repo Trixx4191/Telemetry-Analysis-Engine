@@ -1,4 +1,4 @@
-# Telemetry Analysis Engine (TAE) — Phase 0 through 5
+# Telemetry Analysis Engine (TAE) — Phase 0 through 6
 
 An AI-assisted motorsport telemetry platform for performance engineering,
 driver coaching and setup optimisation. See `TAE_Project_Plan.md` (in your
@@ -9,31 +9,146 @@ outputs) for the full roadmap.
 - **Phase 2**: Tyre Intelligence, Brake Performance, Powertrain, config system, physics sanity-check layer.
 - **Phase 3**: Lap-Time Sensitivity decomposition + the Engineering Recommendation Engine.
 - **Phase 4**: the AI Engineer — a tool-calling loop grounded in every module above, plus response caching.
-- **Phase 5**: Generic CSV + Sim Racing adapters — real multi-source support, proven via round-trip testing.
+- **Phase 5**: Generic CSV + Sim Racing adapters — real multi-source support.
+- **Phase 6**: React + TypeScript frontend, Docker/CI, deployment guide.
 
-All 70 tests pass (`pytest backend/tests/ -v`).
+All 70 backend tests pass (`pytest backend/tests/ -v`). Frontend
+typechecks, lints, and builds clean (`cd frontend && npx tsc --noEmit &&
+npm run lint && npm run build`).
 
-## Setup
+## Quick start
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+# backend
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-## Run the tests
-
-```bash
-pytest backend/tests/ -v
-```
-
-## Run the API
-
-```bash
 uvicorn backend.api.main:app --reload --port 8123
+
+# frontend (separate terminal)
+cd frontend
+npm install
+cp .env.example .env   # points at localhost:8123 by default
+npm run dev
 ```
 
 ---
+
+## Phase 6 — Frontend, Docker, CI
+
+### Frontend (`frontend/`)
+
+React + TypeScript + Vite, plotted with Plotly. Dark, domain-grounded
+design (see `frontend/DESIGN_NOTES.md` for the full reasoning) — modeled
+on real trackside telemetry software (MoTeC i2, Cosworth Pi Toolbox)
+rather than a generic dashboard template: per-channel color coding used
+consistently everywhere a channel appears, tabular-mono numerals for
+every data value, and a signature **confidence-tick** element (a small
+5-bar indicator) next to every derived metric in the UI — because
+confidence-scoring is this product's actual differentiator, not an
+arbitrary design flourish.
+
+- **`src/lib/api.ts`** — typed client for every backend endpoint.
+- **`src/types.ts`** — TypeScript types mirroring the backend's Pydantic
+  response shapes.
+- **`src/components/`** — `TraceChart` (the centerpiece — speed/throttle/
+  brake with corner markers overlaid), `SessionRail` (synthetic session
+  controls + CSV upload), `AIChatDrawer`, `ConfidenceTick` (signature
+  element), and one panel per analysis module (Driver, Balance, Tyre,
+  Brake, Powertrain, Compare, Recommendations).
+
+**What's actually verified:** `npx tsc --noEmit` (zero type errors),
+`npm run lint` (zero warnings via oxlint, this scaffold's configured
+linter), and `npm run build` (clean production build) all pass. That's
+real, meaningful verification — it proves every component's types check
+out against the API client's types, which themselves mirror the backend's
+actual response shapes. **What's NOT verified:** actual browser
+rendering, click-through behavior, or whether the Plotly chart looks
+right — there's no browser in this environment. Run `npm run dev` and
+click through it yourself before trusting the UI beyond "it compiles."
+
+One real bug the build caught: `TyrePanel` imported `ConfidenceTick` but
+never used it directly (routed through the `Metric` component instead) —
+`tsc -b`'s stricter unused-import check failed the build until removed.
+Also code-split Plotly out of the main bundle after the initial build
+warned about a 4.8MB chunk — main app shell now loads at 66KB gzipped,
+with the ~1.4MB Plotly chunk loading lazily only once a session is active.
+
+### Docker (`Dockerfile.backend`, `Dockerfile.frontend`, `docker-compose.yml`)
+
+**No Docker daemon was available in this sandbox** — these were written
+and carefully reviewed, not built or run. The backend Dockerfile
+deliberately runs the full pytest suite as a build step (so a broken
+image fails to build at all, not just fails silently at runtime) — that
+part is at least logically sound since I know the exact command
+(`pytest backend/tests/ -q`) passes locally. Build and run these
+yourself before trusting them:
+
+```bash
+docker build -t tae-backend -f Dockerfile.backend .
+docker run -p 8123:8123 tae-backend
+curl localhost:8123/health   # confirm before trusting further
+```
+
+`docker-compose.yml` includes a Redis service, wired for when
+`backend/ai_engineer/cache.py`'s `InMemoryCache` gets swapped for a real
+Redis client (documented in that file as a one-file change) — not
+required for the app to run today.
+
+### CI (`.github/workflows/ci.yml`)
+
+Three jobs: backend tests, frontend lint+typecheck+build, then Docker
+image builds (gated on the first two passing). YAML syntax validated
+with `yaml.safe_load()`; the actual GitHub Actions run itself is
+untested since that needs a real push to a real repo — but every
+individual command in the workflow (`pytest backend/tests/ -v`, `npm run
+lint`, `npm run build`) is one I've personally run and confirmed passing
+in this sandbox, so the workflow isn't guessing at what commands exist.
+
+### Deployment (`DEPLOY.md`)
+
+Concrete Fly.io + Vercel instructions, explicitly **not deployed or
+tested live** — there's no way to spin up external hosting from this
+sandbox. Written as a real starting point with the actual gotchas (Vite
+env vars are compile-time, CORS is wide open by default, in-memory cache
+is fine for a single-instance demo) rather than generic deployment
+advice.
+
+---
+
+## Everything from Phases 0-5
+
+See the previous README sections preserved in git history, or the
+inline docstrings in each module — every module's physics assumptions,
+confidence-scoring logic, and known limitations are documented at the
+top of its own file (`backend/modules/*.py`, `backend/pipeline/*.py`,
+`backend/adapters/*.py`), which is the more durable place for that detail
+to live than a README that gets rewritten every phase.
+
+Quick reference — try any of these against a running backend:
+
+```bash
+curl -X POST "http://127.0.0.1:8123/sessions/synthetic?n_corners=3&n_laps=8&grip_decay_per_lap=0.03&brake_fade_from_lap=5"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/laps/1/corners"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/laps/1/driver-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/balance-report?lap_number=1"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/tyre-stint-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/brake-stint-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/laps/1/powertrain-report"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/compare-laps?lap_a=1&lap_b=4"
+curl "http://127.0.0.1:8123/sessions/synthetic-latest/recommendations"
+curl -F "file=@your_export.csv" http://127.0.0.1:8123/sessions/csv/preview-columns
+```
+
+## What's next
+
+The engine (backend) and the demo shell (frontend) are both real and
+tested to the extent this environment allows. What's left is the stuff
+that genuinely needs a human: click through the actual UI in a browser,
+build the Docker images and confirm they run, deploy to real hosting and
+confirm it survives a cold start, and — if you want the AI Engineer
+chat panel to work — set a real `ANTHROPIC_API_KEY` and see whether the
+tool descriptions actually get good behavior out of the model.
+
 
 ## Phase 0 — Foundation
 
@@ -267,11 +382,3 @@ curl -F "file=@your_export.csv" -F "source_type=generic" \
      http://127.0.0.1:8123/sessions/csv
 ```
 
----
-
-## Next steps (Phase 6)
-
-See `TAE_Project_Plan.md` — the React + TypeScript frontend (Plotly
-traces, the column-mapping wizard UI, the AI Engineer chat interface),
-Docker Compose, CI/CD, and a hosted demo deploy. Everything on the
-backend has been built and tested to support this without rework.

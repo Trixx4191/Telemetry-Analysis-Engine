@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* surfaces */
+  --bg-void: #0c0f13;
+  --bg-panel: #151a20;
+  --bg-panel-raised: #1c222a;
+  --line-hairline: #262e38;
+
+  /* text */
+  --text-primary: #e8ecf1;
+  --text-muted: #8b95a3;
+  --text-faint: #5a6472;
+
+  /* channel colors — consistent everywhere a channel appears */
+  --ch-speed: #4fd1e8;
+  --ch-throttle: #7ed957;
+  --ch-brake: #f0554c;
+  --ch-steering: #b48ef0;
+
+  /* semantic */
+  --accent-amber: #f0a93b;
+  --understeer: #f0554c;
+  --oversteer: #b48ef0;
+  --neutral-balance: #8b95a3;
+  --confidence-high: #f0a93b;
+  --confidence-low: #3a4048;
+
+  /* type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* layout */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.mono,
+.mono * {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent-amber);
+}
+
+::selection {
+  background: var(--accent-amber);
+  color: var(--bg-void);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -42,6 +42,12 @@ data/raw/
 data/cache/
 *.log
 
+# --- Frontend (Vite/React) ---
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
 # --- Node / frontend (once Phase 4 frontend exists) ---
 node_modules/
 dist/
