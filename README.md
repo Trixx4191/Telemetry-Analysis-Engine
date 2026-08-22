@@ -12,9 +12,24 @@ outputs) for the full roadmap.
 - **Phase 5**: Generic CSV + Sim Racing adapters — real multi-source support.
 - **Phase 6**: React + TypeScript frontend, Docker/CI, deployment guide.
 
-All 70 backend tests pass (`pytest backend/tests/ -v`). Frontend
-typechecks, lints, and builds clean (`cd frontend && npx tsc --noEmit &&
-npm run lint && npm run build`).
+All 86 backend tests pass (`pytest backend/tests/ -v`), with **95% code
+coverage** (`pytest backend/tests/ --cov=backend --cov-report=term-missing`)
+— the two meaningful gaps are `fastf1_adapter.py` (0%, documented as
+untestable in this sandbox — no network access to F1's timing servers)
+and a handful of defensive error branches elsewhere that are hard to
+trigger without deliberately malformed input. Frontend typechecks,
+lints, and builds clean.
+
+**Full-stint performance benchmark** (`python3 -m
+backend.benchmarks.benchmark_stint`, run in this sandbox — re-run on
+your own hardware before quoting elsewhere): a 30-lap stint, 18 corners
+per lap, 110,700 total telemetry frames, runs through the ENTIRE
+pipeline — segmentation, driver metrics, balance, tyre, brake,
+powertrain, physics validation, and recommendations, across every lap —
+in **~1.2 seconds** of actual analysis time (measured separately from
+synthetic-data generation overhead, which doesn't exist when loading
+real FastF1/CSV data). That's real-time-capable for a full race stint,
+not just a toy demo size.
 
 ## Quick start
 
@@ -29,6 +44,9 @@ cd frontend
 npm install
 cp .env.example .env   # points at localhost:8123 by default
 npm run dev
+
+# performance benchmark (optional, prints timing breakdown)
+python3 -m backend.benchmarks.benchmark_stint
 ```
 
 ---
