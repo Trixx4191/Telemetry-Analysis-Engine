@@ -117,7 +117,7 @@ export function AIChatDrawer({ sessionId, open, onToggle }: { sessionId: string 
         <button
           onClick={() => void send()}
           disabled={!sessionId || loading}
-          style={{ background: 'var(--accent-amber)', color: 'var(--bg-void)', border: 'none', borderRadius: 4, padding: '6px 10px', fontSize: 12, fontWeight: 600 }}
+          style={{ background: 'var(--accent-red)', color: '#ffffff', border: 'none', borderRadius: 4, padding: '6px 10px', fontSize: 12, fontWeight: 600 }}
         >
           Send
         </button>

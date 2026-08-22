@@ -95,16 +95,21 @@ export default function App() {
                   key={t.key}
                   onClick={() => setActiveTab(t.key)}
                   style={{
-                    background: 'none',
+                    background: activeTab === t.key ? 'var(--accent-red)' : 'transparent',
                     border: 'none',
-                    borderBottom: activeTab === t.key ? '2px solid var(--accent-amber)' : '2px solid transparent',
-                    color: activeTab === t.key ? 'var(--text-primary)' : 'var(--text-muted)',
-                    padding: '8px 12px',
-                    fontSize: 13,
-                    fontWeight: activeTab === t.key ? 600 : 400,
+                    color: activeTab === t.key ? '#fff' : 'var(--text-muted)',
+                    padding: '7px 16px',
+                    fontSize: 12,
+                    fontFamily: 'var(--font-display)',
+                    fontStyle: 'italic',
+                    fontWeight: 700,
+                    letterSpacing: '0.02em',
+                    textTransform: 'uppercase',
+                    transform: 'skewX(-10deg)',
+                    marginRight: 4,
                   }}
                 >
-                  {t.label}
+                  <span style={{ display: 'inline-block', transform: 'skewX(10deg)' }}>{t.label}</span>
                 </button>
               ))}
             </div>

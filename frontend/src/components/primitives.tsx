@@ -8,12 +8,19 @@ export function Panel({ title, children, right }: { title: string; children: Rea
         background: 'var(--bg-panel)',
         border: '1px solid var(--line-hairline)',
         borderRadius: 'var(--radius-md)',
-        padding: 16,
+        padding: '16px 16px 16px 20px',
         marginBottom: 12,
       }}
+      className="angled-accent"
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <h3 style={{ fontSize: 13, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <h3
+          style={{
+            fontSize: 13,
+            color: 'var(--text-primary)',
+            letterSpacing: '0.04em',
+          }}
+        >
           {title}
         </h3>
         {right}
@@ -50,5 +57,37 @@ export function Metric({ label, value, unit, confidence }: { label: string; valu
         {confidence !== undefined && <ConfidenceTick value={confidence} />}
       </span>
     </div>
+  );
+}
+
+/** F1 broadcast-style skewed tag — the parallelogram shape used for driver
+ * name plates / category labels in real F1 graphics. */
+export function SkewTag({ children, color = 'var(--accent-red)', filled = true }: { children: ReactNode; color?: string; filled?: boolean }) {
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        transform: 'skewX(-10deg)',
+        background: filled ? color : 'transparent',
+        border: filled ? 'none' : `1px solid ${color}`,
+        padding: '2px 10px',
+      }}
+    >
+      <span
+        style={{
+          display: 'inline-block',
+          transform: 'skewX(10deg)',
+          fontFamily: 'var(--font-display)',
+          fontStyle: 'italic',
+          fontWeight: 700,
+          fontSize: 11,
+          letterSpacing: '0.02em',
+          color: filled ? '#fff' : color,
+          textTransform: 'uppercase',
+        }}
+      >
+        {children}
+      </span>
+    </span>
   );
 }

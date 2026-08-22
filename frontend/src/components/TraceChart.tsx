@@ -20,7 +20,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
         y0: 0,
         y1: 1,
         yref: 'paper' as const,
-        line: { color: 'var(--text-faint)', width: 1, dash: 'dot' as const },
+        line: { color: '#62626c', width: 1, dash: 'dot' as const },
       },
     ];
     if (brakeDist !== null) {
@@ -31,7 +31,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
         y0: 0,
         y1: 1,
         yref: 'paper' as const,
-        line: { color: 'var(--ch-brake)', width: 1, dash: 'dot' as const },
+        line: { color: '#e10600', width: 1, dash: 'dot' as const },
       });
     }
     return shapes;
@@ -43,7 +43,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
     yref: 'paper' as const,
     text: `C${c.corner_index}`,
     showarrow: false,
-    font: { family: 'JetBrains Mono', size: 10, color: '#8b95a3' },
+    font: { family: 'JetBrains Mono', size: 10, color: '#9a9aa5' },
     yshift: 12,
   }));
 
@@ -56,7 +56,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
           type: 'scatter',
           mode: 'lines',
           name: 'Speed (km/h)',
-          line: { color: '#4fd1e8', width: 1.5 },
+          line: { color: '#00d2ff', width: 1.5 },
           yaxis: 'y',
         },
         {
@@ -65,7 +65,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
           type: 'scatter',
           mode: 'lines',
           name: 'Throttle (%)',
-          line: { color: '#7ed957', width: 1 },
+          line: { color: '#00da6a', width: 1 },
           yaxis: 'y2',
         },
         {
@@ -74,7 +74,7 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
           type: 'scatter',
           mode: 'lines',
           name: 'Brake (%)',
-          line: { color: '#f0554c', width: 1 },
+          line: { color: '#e10600', width: 1 },
           yaxis: 'y2',
         },
       ]}
@@ -84,15 +84,15 @@ export function TraceChart({ trace, corners }: TraceChartProps) {
         margin: { l: 50, r: 12, t: 24, b: 40 },
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
-        font: { family: 'Inter, sans-serif', color: '#8b95a3', size: 11 },
+        font: { family: 'Inter, sans-serif', color: '#9a9aa5', size: 11 },
         xaxis: {
           title: { text: 'Distance (m)' },
-          gridcolor: '#262e38',
+          gridcolor: '#38383f',
           zeroline: false,
         },
         yaxis: {
           title: { text: 'Speed (km/h)' },
-          gridcolor: '#262e38',
+          gridcolor: '#38383f',
           zeroline: false,
         },
         yaxis2: {

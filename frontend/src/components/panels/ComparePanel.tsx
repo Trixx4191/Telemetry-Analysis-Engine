@@ -44,7 +44,7 @@ export function ComparePanel({ sessionId, lapNumbers }: { sessionId: string; lap
         <button
           onClick={run}
           disabled={loading}
-          style={{ background: 'var(--accent-amber)', color: 'var(--bg-void)', border: 'none', borderRadius: 4, padding: '6px 12px', fontSize: 12, fontWeight: 600 }}
+          style={{ background: 'var(--accent-red)', color: '#ffffff', border: 'none', borderRadius: 4, padding: '6px 12px', fontSize: 12, fontWeight: 600 }}
         >
           {loading ? 'Comparing…' : 'Compare'}
         </button>

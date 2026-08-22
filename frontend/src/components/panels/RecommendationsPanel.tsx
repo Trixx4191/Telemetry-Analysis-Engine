@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import type { RecommendationsResponseDTO } from '../../types';
 import { ConfidenceTick } from '../ConfidenceTick';
-import { EmptyState, Panel } from '../primitives';
+import { EmptyState, Panel, SkewTag } from '../primitives';
 
 const CATEGORY_LABEL: Record<string, string> = {
   setup: 'SETUP',
@@ -38,17 +38,8 @@ export function RecommendationsPanel({ sessionId }: { sessionId: string }) {
         <div key={i} style={{ padding: '12px 0', borderTop: i > 0 ? '1px solid var(--line-hairline)' : 'none' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <div>
-              <span
-                style={{
-                  fontSize: 10,
-                  color: 'var(--accent-amber)',
-                  fontFamily: 'var(--font-mono)',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {CATEGORY_LABEL[r.category] ?? r.category}
-              </span>
-              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{r.title}</div>
+              <SkewTag>{CATEGORY_LABEL[r.category] ?? r.category}</SkewTag>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6 }}>{r.title}</div>
             </div>
             <ConfidenceTick value={r.confidence} size="md" />
           </div>

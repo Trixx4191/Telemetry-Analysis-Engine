@@ -86,3 +86,43 @@ this product different from a generic dashboard.
 - One risk taken: the confidence-tick as a recurring atomic UI element
   rather than a one-off chart. Justified because it's the product's real
   differentiator, not an arbitrary flourish.
+
+---
+
+## Revision: F1 broadcast theme
+
+Pivoting from generic dark-telemetry-tool styling to the official Formula 1
+broadcast/brand aesthetic — the look used in F1TV graphics, timing towers,
+and driver lower-thirds. This is a legitimate, recognizable "F1 theme" a
+user would expect from that phrase, distinct from the MoTeC-style look
+this started as.
+
+### What changes
+- **Color**: F1's actual brand navy-black (#15151E, not pure black) +
+  F1 red (#E10600) as the single dominant accent, replacing amber.
+  Channel colors keep their differentiation but shift to sit next to red
+  without clashing (brake reuses red intentionally — brake=red is already
+  the correct semantic mapping, and it's literally F1's own accent color).
+- **Type**: swap Space Grotesk for **Titillium Web** (bold italic) —
+  this is the open-source font most F1 fan/broadcast-style projects use
+  as a stand-in for F1's licensed "Formula1 Display" font, and it has
+  the right bold-condensed-italic character. Data stays in JetBrains
+  Mono — that convention was right regardless of theme.
+- **Shape**: F1 broadcast graphics are built from skewed
+  parallelograms — driver name plates, position tags, tab bars are all
+  cut at an angle, not rectangles. Panels get a angled red accent bar;
+  tabs become skewed pill shapes with bold italic labels, matching the
+  actual F1 UI language rather than a generic dashboard tab strip.
+- **Signature element unchanged in concept, restyled**: the confidence
+  tick stays (still the product's real differentiator), just recolored
+  to red so it belongs to this palette instead of amber.
+
+### Self-critique
+- Red-on-black at this saturation risks looking like a "warning" state
+  if overused — kept red to accents/headers/active-states only, body
+  text and most surfaces stay white/gray so red still reads as "this is
+  the brand," not "something is wrong."
+- Didn't add a literal checkered-flag pattern — considered it, but at
+  UI-chrome scale it reads as clutter/cliché rather than motorsport
+  authenticity; the skewed-parallelogram shape language does more of
+  that work more usefully.

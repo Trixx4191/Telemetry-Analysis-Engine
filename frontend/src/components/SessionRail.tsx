@@ -50,7 +50,9 @@ export function SessionRail({ onSessionReady, activeSessionId, lapNumbers, activ
 
   return (
     <div style={{ width: 220, flexShrink: 0, borderRight: '1px solid var(--line-hairline)', padding: 16, overflowY: 'auto' }}>
-      <h2 style={{ fontSize: 15, marginBottom: 16 }}>TAE</h2>
+      <h2 style={{ fontSize: 17, marginBottom: 16, color: 'var(--accent-red)' }}>
+        TAE
+      </h2>
 
       <div style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
         Synthetic session
@@ -124,8 +126,8 @@ export function SessionRail({ onSessionReady, activeSessionId, lapNumbers, activ
                 onClick={() => onLapChange(lap)}
                 style={{
                   ...lapButtonStyle,
-                  background: activeLap === lap ? 'var(--accent-amber)' : 'var(--bg-panel-raised)',
-                  color: activeLap === lap ? 'var(--bg-void)' : 'var(--text-primary)',
+                  background: activeLap === lap ? 'var(--accent-red)' : 'var(--bg-panel-raised)',
+                  color: activeLap === lap ? '#ffffff' : 'var(--text-primary)',
                 }}
               >
                 {lap}
@@ -160,13 +162,17 @@ const inputStyle: React.CSSProperties = {
 
 const buttonStyle: React.CSSProperties = {
   width: '100%',
-  background: 'var(--accent-amber)',
-  color: 'var(--bg-void)',
+  background: 'var(--accent-red)',
+  color: '#ffffff',
   border: 'none',
   borderRadius: 'var(--radius-sm)',
-  padding: '8px 12px',
+  padding: '9px 12px',
   fontSize: 13,
-  fontWeight: 600,
+  fontFamily: 'var(--font-display)',
+  fontStyle: 'italic',
+  fontWeight: 700,
+  letterSpacing: '0.02em',
+  textTransform: 'uppercase',
   marginTop: 4,
 };
 
@@ -176,4 +182,5 @@ const lapButtonStyle: React.CSSProperties = {
   padding: '4px 8px',
   fontSize: 12,
   fontFamily: 'var(--font-mono)',
+  transform: 'skewX(-10deg)',
 };

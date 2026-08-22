@@ -1,39 +1,41 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,600;1,700;1,900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  /* surfaces */
-  --bg-void: #0c0f13;
-  --bg-panel: #151a20;
-  --bg-panel-raised: #1c222a;
-  --line-hairline: #262e38;
+  /* surfaces — F1's actual brand navy-black, not pure black */
+  --bg-void: #15151e;
+  --bg-panel: #1e1e27;
+  --bg-panel-raised: #26262f;
+  --line-hairline: #38383f;
 
   /* text */
-  --text-primary: #e8ecf1;
-  --text-muted: #8b95a3;
-  --text-faint: #5a6472;
+  --text-primary: #ffffff;
+  --text-muted: #9a9aa5;
+  --text-faint: #62626c;
 
   /* channel colors — consistent everywhere a channel appears */
-  --ch-speed: #4fd1e8;
-  --ch-throttle: #7ed957;
-  --ch-brake: #f0554c;
-  --ch-steering: #b48ef0;
+  --ch-speed: #00d2ff;
+  --ch-throttle: #00da6a;
+  --ch-brake: #e10600;
+  --ch-steering: #b486ff;
 
-  /* semantic */
-  --accent-amber: #f0a93b;
-  --understeer: #f0554c;
-  --oversteer: #b48ef0;
-  --neutral-balance: #8b95a3;
-  --confidence-high: #f0a93b;
-  --confidence-low: #3a4048;
+  /* semantic — F1 red as the single dominant accent */
+  --accent-red: #e10600;
+  --accent-red-dim: #8f0500;
+  --understeer: #e10600;
+  --oversteer: #b486ff;
+  --neutral-balance: #9a9aa5;
+  --confidence-high: #e10600;
+  --confidence-low: #3a3a42;
 
   /* type */
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Titillium Web', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
   /* layout */
   --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-md: 6px;
+  --skew: -8deg;
 }
 
 * {
@@ -61,9 +63,11 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
+  font-style: italic;
   margin: 0;
   letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 
 .mono,
@@ -78,17 +82,34 @@ button {
 }
 
 a {
-  color: var(--accent-amber);
+  color: var(--accent-red);
 }
 
 ::selection {
-  background: var(--accent-amber);
-  color: var(--bg-void);
+  background: var(--accent-red);
+  color: var(--text-primary);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-amber);
+  outline: 2px solid var(--accent-red);
   outline-offset: 2px;
+}
+
+/* the F1-broadcast angled accent bar — used on panel headers and active tabs */
+.angled-accent {
+  position: relative;
+}
+
+.angled-accent::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent-red);
+  transform: skewX(var(--skew));
+  transform-origin: bottom;
 }
 
 @media (prefers-reduced-motion: reduce) {
