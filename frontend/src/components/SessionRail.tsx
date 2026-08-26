@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 
 interface SessionRailProps {
@@ -50,9 +51,11 @@ export function SessionRail({ onSessionReady, activeSessionId, lapNumbers, activ
 
   return (
     <div style={{ width: 220, flexShrink: 0, borderRight: '1px solid var(--line-hairline)', padding: 16, overflowY: 'auto' }}>
-      <h2 style={{ fontSize: 17, marginBottom: 16, color: 'var(--accent-red)' }}>
-        TAE
-      </h2>
+      <Link to="/" style={{ textDecoration: 'none' }}>
+        <h2 style={{ fontSize: 17, marginBottom: 16, color: 'var(--accent-red)' }}>
+          TAE
+        </h2>
+      </Link>
 
       <div style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
         Synthetic session

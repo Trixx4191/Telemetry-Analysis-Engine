@@ -55,24 +55,50 @@ python3 -m backend.benchmarks.benchmark_stint
 
 ### Frontend (`frontend/`)
 
-React + TypeScript + Vite, plotted with Plotly. Dark, domain-grounded
-design (see `frontend/DESIGN_NOTES.md` for the full reasoning) — modeled
-on real trackside telemetry software (MoTeC i2, Cosworth Pi Toolbox)
-rather than a generic dashboard template: per-channel color coding used
-consistently everywhere a channel appears, tabular-mono numerals for
-every data value, and a signature **confidence-tick** element (a small
-5-bar indicator) next to every derived metric in the UI — because
-confidence-scoring is this product's actual differentiator, not an
-arbitrary design flourish.
+React + TypeScript + Vite, plotted with Plotly, routed with
+react-router-dom (`/` = landing page, `/app` = the analysis dashboard).
 
+**Theme**: F1 broadcast/brand aesthetic — navy-black (#15151E) + F1 red
+(#E10600), Titillium Web bold italic for headers, skewed-parallelogram
+shapes for tabs and tags (matching F1's actual broadcast graphic
+language), JetBrains Mono for every data value. See
+`frontend/DESIGN_NOTES.md` for the full reasoning, including the pivot
+from an earlier MoTeC-style dark-telemetry-tool look.
+
+**No stock photography or Pinterest images were used** — real F1
+photography is heavily copyrighted/trademarked, and licensed sports
+content including F1 is explicitly outside what I can pull from web
+image search. Every landing-page visual is original: SVG graphics
+(abstract speed lines, an original track-curve illustration — not any
+real circuit) and a stylized, honest mockup of the actual balance panel
+(representative of the real UI, not a fabricated screenshot claiming
+functionality that doesn't exist). The landing page footer includes an
+explicit "not affiliated with Formula 1" disclaimer given the visual
+inspiration.
+
+- **`src/pages/Landing.tsx`** — marketing page: full-bleed hero, a
+  highlights quick-nav strip, alternating feature sections, Apple-style
+  oversized stat callouts (86 tests, 95% coverage, 1.2s full-stint
+  analysis, 3 data sources — all real numbers pulled from this build,
+  not placeholder marketing copy), and a final CTA. Structural layout
+  pattern (hero → highlights → alternating features → big stats →
+  footer) is a generic, non-copyrightable web convention — no Apple
+  copy, imagery, or trademarks were used, only the structural idea.
+- **`src/pages/Dashboard.tsx`** — the actual analysis tool (this is what
+  used to be the whole app before the landing page existed).
+- **`src/components/graphics/`** — original SVG art: `SpeedLinesHero`,
+  `TrackCurveGraphic`, `BalanceMockup`.
 - **`src/lib/api.ts`** — typed client for every backend endpoint.
 - **`src/types.ts`** — TypeScript types mirroring the backend's Pydantic
   response shapes.
-- **`src/components/`** — `TraceChart` (the centerpiece — speed/throttle/
-  brake with corner markers overlaid), `SessionRail` (synthetic session
-  controls + CSV upload), `AIChatDrawer`, `ConfidenceTick` (signature
-  element), and one panel per analysis module (Driver, Balance, Tyre,
-  Brake, Powertrain, Compare, Recommendations).
+- **`src/components/`** — `TraceChart` (the dashboard centerpiece —
+  speed/throttle/brake with corner markers overlaid), `SessionRail`
+  (synthetic session controls + CSV upload), `AIChatDrawer`,
+  `ConfidenceTick` (signature element — a small 5-bar indicator next to
+  every derived metric, because confidence-scoring is this product's
+  actual differentiator, not an arbitrary flourish), and one panel per
+  analysis module (Driver, Balance, Tyre, Brake, Powertrain, Compare,
+  Recommendations).
 
 **What's actually verified:** `npx tsc --noEmit` (zero type errors),
 `npm run lint` (zero warnings via oxlint, this scaffold's configured
@@ -88,8 +114,13 @@ One real bug the build caught: `TyrePanel` imported `ConfidenceTick` but
 never used it directly (routed through the `Metric` component instead) —
 `tsc -b`'s stricter unused-import check failed the build until removed.
 Also code-split Plotly out of the main bundle after the initial build
-warned about a 4.8MB chunk — main app shell now loads at 66KB gzipped,
-with the ~1.4MB Plotly chunk loading lazily only once a session is active.
+warned about a 4.8MB chunk — main app shell now loads at ~82KB gzipped
+(after adding react-router-dom for the landing page), with the ~1.4MB
+Plotly chunk loading lazily only once a session is active. A second,
+similar unused-import bug (`Link` imported into `Dashboard.tsx` but only
+actually used in `SessionRail.tsx`) got caught by `oxlint` the same way
+when the landing page was added — same class of mistake, same tooling
+catching it both times.
 
 ### Docker (`Dockerfile.backend`, `Dockerfile.frontend`, `docker-compose.yml`)
 
