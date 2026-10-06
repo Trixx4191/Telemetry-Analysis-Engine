@@ -24,7 +24,7 @@ export function BalanceMockup() {
     >
       <div style={{ fontSize: 11, color: '#9a9aa5', marginBottom: 12 }}>CORNER 2 — BALANCE</div>
       {rows.map((r) => (
-        <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
+        <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: '6px 0' }}>
           <span style={{ fontSize: 13, color: '#9a9aa5' }}>{r.label}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ color: color(r.result), fontWeight: 700, fontSize: 12, textTransform: 'uppercase', fontFamily: 'Titillium Web, sans-serif', fontStyle: 'italic' }}>

@@ -100,27 +100,64 @@ inspiration.
   analysis module (Driver, Balance, Tyre, Brake, Powertrain, Compare,
   Recommendations).
 
-**What's actually verified:** `npx tsc --noEmit` (zero type errors),
-`npm run lint` (zero warnings via oxlint, this scaffold's configured
-linter), and `npm run build` (clean production build) all pass. That's
-real, meaningful verification — it proves every component's types check
-out against the API client's types, which themselves mirror the backend's
-actual response shapes. **What's NOT verified:** actual browser
-rendering, click-through behavior, or whether the Plotly chart looks
-right — there's no browser in this environment. Run `npm run dev` and
-click through it yourself before trusting the UI beyond "it compiles."
+**What's verified:** `npx tsc --noEmit` (zero type errors), `npm run
+lint` (zero warnings via oxlint), and `npm run build` (clean production
+build) all pass — and, as of this round, so does **actual rendering in
+a real headless Chromium browser** (Playwright, driving both the Vite
+dev server and the FastAPI backend together), with real click-through:
+generating a synthetic session, switching tabs, submitting an AI chat
+question, and screenshotting the result at every step. This matters
+because two real layout bugs were invisible to every automated check
+above and only surfaced the moment something actually looked at a
+rendered pixel:
 
-One real bug the build caught: `TyrePanel` imported `ConfidenceTick` but
-never used it directly (routed through the `Metric` component instead) —
-`tsc -b`'s stricter unused-import check failed the build until removed.
-Also code-split Plotly out of the main bundle after the initial build
-warned about a 4.8MB chunk — main app shell now loads at ~82KB gzipped
-(after adding react-router-dom for the landing page), with the ~1.4MB
-Plotly chunk loading lazily only once a session is active. A second,
-similar unused-import bug (`Link` imported into `Dashboard.tsx` but only
-actually used in `SessionRail.tsx`) got caught by `oxlint` the same way
-when the landing page was added — same class of mistake, same tooling
-catching it both times.
+1. **A skewed CSS accent bar was cutting through panel title text** —
+   the `.angled-accent::before` decoration spanned the full height of
+   each panel with `transform: skewX(-8deg)` and `transform-origin:
+   bottom`, so the top of the bar drifted horizontally by
+   `height × tan(8°)` — at any real panel height, enough to intrude into
+   the title sitting right next to it. "RECOMMENDATIONS" was rendering
+   as "ECOMMENDATIONS" with a red bar through the R. Fixed by making the
+   accent a short, fixed-height corner flourish (22px) instead of a
+   full-height bar — which also reads closer to the real F1
+   broadcast-graphic convention (a corner mark, not a bar) and keeps the
+   drift under a couple of pixels regardless of panel height. Re-verified
+   by screenshot after the fix.
+2. **A flex row with `justify-content: space-between` and no minimum
+   `gap`** (the balance mockup on the landing page) let "Entry" and
+   "UNDERSTEER" collide into "EntryUNDERSTEER" with zero visible space,
+   because `space-between` only guarantees spacing when there's leftover
+   room — a long word plus a short label left none. The "Mid"/"NEUTRAL"
+   row right below it looked fine purely because "NEUTRAL" is shorter,
+   which is exactly the kind of bug that's invisible unless you check
+   every row, not just one. Fixed with an explicit `gap: 16`.
+
+Also confirmed harmless: Google Fonts (Titillium Web/Inter/JetBrains
+Mono) fails to load in *this specific sandbox* — its network egress
+allowlist doesn't include `fonts.googleapis.com`, confirmed with a
+direct `curl` (403). This is a property of the sandbox, not the app —
+the CSS has proper system-font fallbacks, so the screenshots above show
+graceful degradation (readable fallback fonts), and real users with
+normal internet access will see the actual intended typefaces.
+
+Two earlier unused-import bugs — `TyrePanel` importing `ConfidenceTick`
+without using it, then `Link` imported into `Dashboard.tsx` but only
+actually used in `SessionRail.tsx` — were caught by `tsc -b`/`oxlint`
+before this round, same class of mistake both times. Also code-split
+Plotly out of the main bundle after the build warned about a 4.8MB
+chunk — main app shell loads at ~82KB gzipped, with the ~1.4MB Plotly
+chunk loading lazily only once a session is active (confirmed live: the
+screenshot sequence shows a brief "Loading chart…" state before Plotly
+finishes rendering, which is this lazy-load working as designed, not a
+bug — just slower in Vite's dev mode than it will be from a built
+production bundle).
+
+**What's still NOT verified:** a real browser on a real OS with normal
+font/network access (only confirmed in headless Chromium against a
+sandboxed network), mobile/responsive behavior at narrow viewports,
+any browser other than Chromium, and real user interaction timing/feel
+(clicks were scripted, not a human's actual mouse behavior). Worth a
+human pass before calling this done.
 
 ### Docker (`Dockerfile.backend`, `Dockerfile.frontend`, `docker-compose.yml`)
 

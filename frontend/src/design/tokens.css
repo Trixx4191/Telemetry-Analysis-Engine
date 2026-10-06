@@ -95,7 +95,14 @@ a {
   outline-offset: 2px;
 }
 
-/* the F1-broadcast angled accent bar — used on panel headers and active tabs */
+/* the F1-broadcast angled accent — a short corner flourish, NOT a
+   full-height bar. A full-height skewed bar drifts horizontally by
+   height*tan(angle) as it goes, which at any real panel height is enough
+   to drift into the title text next to it (confirmed via screenshot:
+   it was cutting through the "R" in "RECOMMENDATIONS"). Keeping it short
+   and fixed-height keeps the drift under a couple of pixels regardless
+   of how tall the panel ends up being, and reads closer to the real
+   broadcast-graphic convention anyway (a corner mark, not a full bar). */
 .angled-accent {
   position: relative;
 }
@@ -104,8 +111,8 @@ a {
   content: '';
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
+  top: 4px;
+  height: 22px;
   width: 4px;
   background: var(--accent-red);
   transform: skewX(var(--skew));
