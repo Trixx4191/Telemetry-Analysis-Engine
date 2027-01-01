@@ -73,13 +73,17 @@ def ask_ai_engineer(session_id: str, question: str):
 async def preview_csv_columns(file: UploadFile = File(...)):
     """Backend for the column-mapping wizard: shows the user their CSV's
     headers plus TAE's best-guess auto-mapping, before they confirm/correct it."""
+    import os
     import tempfile
 
     with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
         tmp.write(await file.read())
         tmp_path = tmp.name
 
-    columns = list_csv_columns(tmp_path)
+    try:
+        columns = list_csv_columns(tmp_path)
+    finally:
+        os.unlink(tmp_path)
     suggested_mapping = infer_column_mapping(columns)
     return {"columns": columns, "suggested_mapping": suggested_mapping}
 
@@ -94,6 +98,7 @@ async def create_csv_session(
     track: str | None = Form(None),
 ):
     import json
+    import os
     import tempfile
 
     with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
@@ -109,6 +114,8 @@ async def create_csv_session(
         )
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"failed to load CSV: {e}")
+    finally:
+        os.unlink(tmp_path)
 
     session_id = f"csv-{source_type}-latest"
     _sessions[session_id] = session
