@@ -101,11 +101,17 @@ async def create_csv_session(
     import os
     import tempfile
 
+    try:
+        column_mapping = json.loads(column_mapping_json) if column_mapping_json else None
+    except json.JSONDecodeError as e:
+        raise HTTPException(400, f"column_mapping_json is not valid JSON: {e}")
+    if column_mapping is not None and not isinstance(column_mapping, dict):
+        raise HTTPException(400, "column_mapping_json must be a JSON object")
+
     with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
         tmp.write(await file.read())
         tmp_path = tmp.name
 
-    column_mapping = json.loads(column_mapping_json) if column_mapping_json else None
     adapter = SimRacingAdapter() if source_type == "sim_racing" else GenericCSVAdapter()
 
     try:

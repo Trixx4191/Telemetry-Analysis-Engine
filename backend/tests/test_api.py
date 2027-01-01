@@ -172,3 +172,19 @@ def test_csv_preview_and_upload_endpoints(tmp_path):
     body = resp.json()
     assert body["n_laps"] == 1
     assert "speed" in body["data_quality_per_lap"]["1"]["available_channels"]
+
+
+def test_csv_upload_rejects_malformed_column_mapping():
+    resp = client.post(
+        "/sessions/csv",
+        files={"file": ("upload.csv", b"Speed\n100\n", "text/csv")},
+        data={"column_mapping_json": "{not json"},
+    )
+    assert resp.status_code == 400
+
+    resp = client.post(
+        "/sessions/csv",
+        files={"file": ("upload.csv", b"Speed\n100\n", "text/csv")},
+        data={"column_mapping_json": '["speed"]'},
+    )
+    assert resp.status_code == 400
