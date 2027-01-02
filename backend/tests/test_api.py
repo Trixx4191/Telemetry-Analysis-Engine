@@ -196,3 +196,12 @@ def test_csv_preview_rejects_empty_file():
         files={"file": ("empty.csv", b"", "text/csv")},
     )
     assert resp.status_code == 400
+
+
+def test_csv_upload_rejects_unknown_source_type():
+    resp = client.post(
+        "/sessions/csv",
+        files={"file": ("upload.csv", b"Speed\n100\n", "text/csv")},
+        data={"source_type": "motec"},
+    )
+    assert resp.status_code == 400

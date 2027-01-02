@@ -103,6 +103,9 @@ async def create_csv_session(
     import os
     import tempfile
 
+    if source_type not in ("generic", "sim_racing"):
+        raise HTTPException(400, "source_type must be 'generic' or 'sim_racing'")
+
     try:
         column_mapping = json.loads(column_mapping_json) if column_mapping_json else None
     except json.JSONDecodeError as e:
