@@ -188,3 +188,11 @@ def test_csv_upload_rejects_malformed_column_mapping():
         data={"column_mapping_json": '["speed"]'},
     )
     assert resp.status_code == 400
+
+
+def test_csv_preview_rejects_empty_file():
+    resp = client.post(
+        "/sessions/csv/preview-columns",
+        files={"file": ("empty.csv", b"", "text/csv")},
+    )
+    assert resp.status_code == 400

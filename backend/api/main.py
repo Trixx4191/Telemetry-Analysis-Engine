@@ -82,6 +82,8 @@ async def preview_csv_columns(file: UploadFile = File(...)):
 
     try:
         columns = list_csv_columns(tmp_path)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"failed to read CSV headers: {e}")
     finally:
         os.unlink(tmp_path)
     suggested_mapping = infer_column_mapping(columns)
