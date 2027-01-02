@@ -42,7 +42,7 @@ uvicorn backend.api.main:app --reload --port 8123
 # frontend (separate terminal)
 cd frontend
 npm install
-cp .env.example .env   # points at localhost:8123 by default
+# API defaults to http://127.0.0.1:8123; set VITE_API_BASE_URL in .env to override
 npm run dev
 
 # performance benchmark (optional, prints timing breakdown)
